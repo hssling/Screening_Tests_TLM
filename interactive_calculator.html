@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Screening Test Performance Calculator</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; text-align: center; }
+        .calculator-section { margin: 30px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .input-row { display: flex; justify-content: space-between; margin: 10px 0; flex-wrap: wrap; }
+        .input-group { flex: 1; min-width: 200px; margin: 5px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        input { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        .result-box { margin-top: 20px; padding: 15px; background-color: #e9ecef; border-radius: 4px; }
+        .result-item { margin: 10px 0; font-size: 16px; }
+        .metric-value { font-weight: bold; color: #007bff; }
+        button { padding: 12px 24px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin: 10px 5px; }
+        button:hover { background-color: #0056b3; }
+        .tab-buttons { margin-bottom: 20px; }
+        .tab-button { padding: 10px 20px; margin-right: 10px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        .tab-button.active { background-color: #007bff; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .confusion-matrix { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 20px 0; max-width: 400px; }
+        .matrix-cell { padding: 15px; text-align: center; border: 2px solid #ddd; border-radius: 4px; }
+        .tp { background-color: #d4edda; border-color: #c3e6cb; }
+        .fp { background-color: #f8d7da; border-color: #f5c6cb; }
+        .fn { background-color: #fff3cd; border-color: #ffeaa7; }
+        .tn { background-color: #d1ecf1; border-color: #bee5eb; }
+        .interpretation { margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 4px; }
+        .roc-canvas { border: 1px solid #ddd; background-color: white; margin: 20px 0; }
+        .quiz-section { margin: 30px 0; }
+        .question { margin: 15px 0; font-size: 18px; }
+        .options { display: flex; flex-direction: column; }
+        .option { margin: 5px 0; padding: 10px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; }
+        .option:hover { background-color: #f0f0f0; }
+        .option.selected { background-color: #d4edda; border-color: #c3e6cb; }
+        .option.correct { background-color: #d4edda; }
+        .option.incorrect { background-color: #f8d7da; }
+        #quiz-result { margin-top: 20px; font-weight: bold; font-size: 18px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Interactive Screening Test Performance Calculator</h1>
+
+        <div class="tab-buttons">
+            <button class="tab-button active" onclick="showTab('calculator')">Performance Calculator</button>
+            <button class="tab-button" onclick="showTab('roc')">ROC Curve Simulator</button>
+            <button class="tab-button" onclick="showTab('quiz')">Knowledge Quiz</button>
+            <button class="tab-button" onclick="showTab('examples')">Examples</button>
+        </div>
+
+        <div id="calculator" class="tab-content active">
+            <h2>Test Performance Calculator</h2>
+
+            <div class="calculator-section">
+                <h3>Input Test Results</h3>
+                <div class="input-row">
+                    <div class="input-group">
+                        <label for="tp">True Positives (TP):</label>
+                        <input type="number" id="tp" placeholder="850" min="0">
+                    </div>
+                    <div class="input-group">
+                        <label for="fp">False Positives (FP):</label>
+                        <input type="number" id="fp" placeholder="80" min="0">
+                    </div>
+                    <div class="input-group">
+                        <label for="fn">False Negatives (FN):</label>
+                        <input type="number" id="fn" placeholder="150" min="0">
+                    </div>
+                    <div class="input-group">
+                        <label for="tn">True Negatives (TN):</label>
+                        <input type="number" id="tn" placeholder="920" min="0">
+                    </div>
+                </div>
+
+                <div class="input-row">
+                    <div class="input-group">
+                        <label for="prevalence">Disease Prevalence (%):</label>
+                        <input type="number" id="prevalence" placeholder="10" min="0" max="100" step="0.1">
+                    </div>
+                </div>
+
+                <button onclick="calculatePerformance()">Calculate Performance</button>
+                <button onclick="resetCalculator()">Reset</button>
+            </div>
+
+            <div class="calculator-section">
+                <h3>Confusion Matrix</h3>
+                <div class="confusion-matrix">
+                    <div class="matrix-cell tp" id="tp-cell">TP: 0</div>
+                    <div class="matrix-cell fp" id="fp-cell">FP: 0</div>
+                    <div class="matrix-cell fn" id="fn-cell">FN: 0</div>
+                    <div class="matrix-cell tn" id="tn-cell">TN: 0</div>
+                </div>
+            </div>
+
+            <div class="result-box">
+                <h3>Performance Metrics</h3>
+                <div class="result-item">
+                    <strong>Sensitivity:</strong> <span class="metric-value" id="sensitivity">0.00%</span>
+                </div>
+                <div class="result-item">
+                    <strong>Specificity:</strong> <span class="metric-value" id="specificity">0.00%</span>
+                </div>
+                <div class="result-item">
+                    <strong>Positive Predictive Value:</strong> <span class="metric-value" id="ppv">0.00%</span>
+                </div>
+                <div class="result-item">
+                    <strong>Negative Predictive Value:</strong> <span class="metric-value" id="npv">0.00%</span>
+                </div>
+                <div class="result-item">
+                    <strong>Accuracy:</strong> <span class="metric-value" id="accuracy">0.00%</span>
+                </div>
+                <div class="result-item">
+                    <strong>Positive Likelihood Ratio:</strong> <span class="metric-value" id="lr-plus">0.00</span>
+                </div>
+                <div class="result-item">
+                    <strong>Negative Likelihood Ratio:</strong> <span class="metric-value" id="lr-minus">0.00</span>
+                </div>
+            </div>
+
+            <div class="interpretation">
+                <h3>Interpretation Guide</h3>
+                <ul>
+                    <li><strong>Sensitivity >90%:</strong> Excellent at detecting disease</li>
+                    <li><strong>Specificity >90%:</strong> Excellent at ruling out disease</li>
+                    <li><strong>PPV >80%:</strong> High confidence in positive results</li>
+                    <li><strong>NPV >95%:</strong> High confidence in negative results</li>
+                    <li><strong>LR+ >10:</strong> Strong evidence for disease</li>
+                    <li><strong>LR- <0.1:</strong> Strong evidence against disease</li>
+                </ul>
+            </div>
+        </div>
+
+        <div id="roc" class="tab-content">
+            <h2>ROC Curve Simulator</h2>
+            <div class="calculator-section">
+                <h3>Adjust Test Parameters</h3>
+                <div class="input-row">
+                    <div class="input-group">
+                        <label for="roc-sensitivity">Sensitivity (%):</label>
+                        <input type="range" id="roc-sensitivity" min="50" max="100" value="85" oninput="updateROC()">
+                        <span id="sensitivity-value">85%</span>
+                    </div>
+                    <div class="input-group">
+                        <label for="roc-specificity">Specificity (%):</label>
+                        <input type="range" id="roc-specificity" min="50" max="100" value="90" oninput="updateROC()">
+                        <span id="specificity-value">90%</span>
+                    </div>
+                </div>
+                <canvas id="roc-canvas" width="400" height="400" class="roc-canvas"></canvas>
+                <div class="result-box">
+                    <div class="result-item">
+                        <strong>AUC (Area Under Curve):</strong> <span class="metric-value" id="auc">0.875</span>
+                    </div>
+                    <div class="result-item">
+                        <strong>Test Performance:</strong> <span class="metric-value" id="performance-rating">Excellent</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="quiz" class="tab-content">
+            <h2>Test Performance Knowledge Quiz</h2>
+            <div id="quiz-container">
+                <div class="question">
+                    <p id="question-text">Loading question...</p>
+                    <div class="options" id="options"></div>
+                </div>
+                <button id="submit-answer">Submit Answer</button>
+                <button id="next-question" style="display: none;">Next Question</button>
+            </div>
+            <div id="quiz-result"></div>
+        </div>
+
+        <div id="examples" class="tab-content">
+            <h2>Concepts, Uses, Methods & Applications</h2>
+
+            <div class="calculator-section">
+                <h3>📊 Key Concepts in Screening</h3>
+                <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin: 10px 0;">
+                    <h4>1. Sensitivity vs Specificity Trade-off</h4>
+                    <p>• <strong>Sensitivity</strong>: Ability to detect true disease cases</p>
+                    <p>• <strong>Specificity</strong>: Ability to correctly identify healthy individuals</p>
+                    <p>• <strong>Trade-off</strong>: Increasing one often decreases the other</p>
+                    <p>• <strong>Clinical Choice</strong>: Depends on disease consequences</p>
+                </div>
+
+                <div style="background: #e9ecef; padding: 15px; border-radius: 8px; margin: 10px 0;">
+                    <h4>2. Predictive Values and Prevalence</h4>
+                    <p>• <strong>PPV</strong>: Probability that positive test = true disease</p>
+                    <p>• <strong>NPV</strong>: Probability that negative test = true absence</p>
+                    <p>• <strong>Prevalence Effect</strong>: Same test performs differently in different populations</p>
+                    <p>• <strong>Clinical Implication</strong>: Test utility depends on disease frequency</p>
+                </div>
+
+                <div style="background: #d4edda; padding: 15px; border-radius: 8px; margin: 10px 0;">
+                    <h4>3. Likelihood Ratios</h4>
+                    <p>• <strong>LR+</strong>: How much more likely positive test in diseased</p>
+                    <p>• <strong>LR-</strong>: How much less likely negative test in diseased</p>
+                    <p>• <strong>Post-test Probability</strong>: Combines pre-test odds with LR</p>
+                    <p>• <strong>Clinical Use</strong>: Quantifies test strength</p>
+                </div>
+            </div>
+
+            <div class="calculator-section">
+                <h3>🔬 Screening Methods & Technologies</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; margin: 15px 0;">
+                    <div style="border: 1px solid #ddd; padding: 10px; border-radius: 8px;">
+                        <h4>Clinical Methods</h4>
+                        <ul>
+                            <li>Physical examination</li>
+                            <li>Blood pressure measurement</li>
+                            <li>Body mass index calculation</li>
+                            <li>Visual inspection (VIA for cervical cancer)</li>
+                        </ul>
+                    </div>
+
+                    <div style="border: 1px solid #ddd; padding: 10px; border-radius: 8px;">
+                        <h4>Laboratory Tests</h4>
+                        <ul>
+                            <li>Blood glucose (diabetes)</li>
+                            <li>Lipid profile (cardiovascular)</li>
+                            <li>Tumor markers (cancer)</li>
+                            <li>Hormone levels (thyroid)</li>
+                        </ul>
+                    </div>
+
+                    <div style="border: 1px solid #ddd; padding: 10px; border-radius: 8px;">
+                        <h4>Imaging Techniques</h4>
+                        <ul>
+                            <li>Mammography (breast cancer)</li>
+                            <li>Chest X-ray (TB)</li>
+                            <li>Ultrasound (abdominal)</li>
+                            <li>DEXA scan (osteoporosis)</li>
+                        </ul>
+                    </div>
+
+                    <div style="border: 1px solid #ddd; padding: 10px; border-radius: 8px;">
+                        <h4>Molecular & Genetic</h4>
+                        <ul>
+                            <li>HPV DNA testing</li>
+                            <li>BRCA gene testing</li>
+                            <li>Fetal DNA screening</li>
+                            <li>Newborn genetic screening</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="calculator-section">
+                <h3>🏥 Applications by Disease Category</h3>
+
+                <div style="margin: 15px 0;">
+                    <h4>Cancer Screening Programs</h4>
+                    <table style="width: 100%; border-collapse: collapse; margin: 10px 0;">
+                        <thead>
+                            <tr style="background: #f8f9fa;">
+                                <th style="border: 1px solid #ddd; padding: 8px;">Cancer Type</th>
+                                <th style="border: 1px solid #ddd; padding: 8px;">Screening Method</th>
+                                <th style="border: 1px solid #ddd; padding: 8px;">Target Age</th>
+                                <th style="border: 1px solid #ddd; padding: 8px;">Frequency</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="border: 1px solid #ddd; padding: 8px;">Breast</td>
+                                <td style="border: 1px solid #ddd; padding: 8px;">Mammography</td>
+                                <td style="border: 1px solid #ddd; padding: 8px;">40-74</td>
+                                <td style="border: 1px solid #ddd; padding: 8px;">Annual/Biennial</td>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid #ddd; padding: 8px;">Cervical</td>
+                                <td style="border: 1px solid #ddd; padding: 8px;">Pap smear/HPV</td>
+                                <td style="border: 1px solid #ddd; padding: 8px;">21-65</td>
+                                <td style="border: 1px solid #ddd; padding: 8px;">3-5 years</td>
+                            </tr>
+                            <tr>
+                                <td style="border: 1px solid #ddd; padding: 8px;">Colorectal</td>
+                                <td style="border: 1px solid #ddd; padding: 8px;">Colonoscopy/FIT</td>
+                                <td style="border: 1px solid #ddd; padding: 8px;">45-75</td>
+                                <td style="border: 1px solid #ddd; padding: 8px;">5-10 years</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="margin: 15px 0;">
+                    <h4>Cardiovascular Risk Screening</h4>
+                    <ul style="background: #f8f9fa; padding: 15px; border-radius: 8px;">
+                        <li><strong>Blood Pressure:</strong> ≥140/90 mmHg (hypertension)</li>
+                        <li><strong>Cholesterol:</strong> Total >200 mg/dL, LDL >130 mg/dL</li>
+                        <li><strong>Diabetes:</strong> Fasting glucose ≥126 mg/dL, HbA1c ≥6.5%</li>
+                        <li><strong>BMI:</strong> ≥25 kg/m² (overweight), ≥30 kg/m² (obese)</li>
+                        <li><strong>Smoking:</strong> Current or past tobacco use</li>
+                        <li><strong>Family History:</strong> Premature CVD in first-degree relatives</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="calculator-section">
+                <h3>📈 Practical Examples with Calculations</h3>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 15px; margin: 15px 0;">
+                    <div style="border: 1px solid #007bff; padding: 15px; border-radius: 8px;">
+                        <h4>Example 1: Diabetes Screening</h4>
+                        <p><strong>Test:</strong> Fasting Glucose ≥126 mg/dL</p>
+                        <p><strong>Population:</strong> 10% diabetes prevalence</p>
+                        <p><strong>Performance:</strong> Sensitivity 85%, Specificity 90%</p>
+                        <button onclick="loadExample1()">Load & Calculate</button>
+                        <div style="margin-top: 10px; font-size: 14px;">
+                            <p><strong>Expected Results:</strong></p>
+                            <p>PPV ≈ 57%, NPV ≈ 98%</p>
+                            <p>Clinical interpretation: Good rule-out test</p>
+                        </div>
+                    </div>
+
+                    <div style="border: 1px solid #28a745; padding: 15px; border-radius: 8px;">
+                        <h4>Example 2: HIV Rapid Test</h4>
+                        <p><strong>Test:</strong> Antibody detection</p>
+                        <p><strong>Population:</strong> 1% HIV prevalence (high-risk)</p>
+                        <p><strong>Performance:</strong> Sensitivity 99.5%, Specificity 98.5%</p>
+                        <button onclick="loadExample2()">Load & Calculate</button>
+                        <div style="margin-top: 10px; font-size: 14px;">
+                            <p><strong>Expected Results:</strong></p>
+                            <p>PPV ≈ 40%, NPV ≈ 99.9%</p>
+                            <p>Clinical interpretation: Excellent rule-out test</p>
+                        </div>
+                    </div>
+
+                    <div style="border: 1px solid #ffc107; padding: 15px; border-radius: 8px;">
+                        <h4>Example 3: Mammography</h4>
+                        <p><strong>Test:</strong> Breast cancer screening</p>
+                        <p><strong>Population:</strong> 0.5% prevalence (age 50-59)</p>
+                        <p><strong>Performance:</strong> Sensitivity 85%, Specificity 90%</p>
+                        <button onclick="loadExample3()">Load & Calculate</button>
+                        <div style="margin-top: 10px; font-size: 14px;">
+                            <p><strong>Expected Results:</strong></p>
+                            <p>PPV ≈ 9.5%, NPV ≈ 99.8%</p>
+                            <p>Clinical interpretation: High false positive rate</p>
+                        </div>
+                    </div>
+
+                    <div style="border: 1px solid #dc3545; padding: 15px; border-radius: 8px;">
+                        <h4>Example 4: D-dimer for PE</h4>
+                        <p><strong>Test:</strong> Pulmonary embolism screening</p>
+                        <p><strong>Population:</strong> 20% prevalence (ED setting)</p>
+                        <p><strong>Performance:</strong> Sensitivity 95%, Specificity 40%</p>
+                        <button onclick="loadExample4()">Load & Calculate</button>
+                        <div style="margin-top: 10px; font-size: 14px;">
+                            <p><strong>Expected Results:</strong></p>
+                            <p>PPV ≈ 37%, NPV ≈ 96%</p>
+                            <p>Clinical interpretation: Good sensitivity, poor specificity</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="calculator-section">
+                <h3>⚖️ Decision Making Framework</h3>
+                <div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                    <h4>When to Use Screening Tests</h4>
+                    <ol>
+                        <li><strong>Disease is Important:</strong> Significant health burden</li>
+                        <li><strong>Test is Available:</strong> Accurate, acceptable, affordable</li>
+                        <li><strong>Treatment Exists:</strong> Effective intervention available</li>
+                        <li><strong>Early Detection Matters:</strong> Better outcomes with early treatment</li>
+                        <li><strong>Cost-Effective:</strong> Benefits outweigh costs</li>
+                        <li><strong>Acceptable to Population:</strong> Culturally appropriate</li>
+                    </ol>
+                </div>
+
+                <div style="background: #d1ecf1; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                    <h4>Choosing Between Tests</h4>
+                    <ul>
+                        <li><strong>For Serious Diseases:</strong> Prefer high sensitivity (few false negatives)</li>
+                        <li><strong>For Treatable Conditions:</strong> Balance sensitivity and specificity</li>
+                        <li><strong>For Limited Resources:</strong> Consider cost-effectiveness</li>
+                        <li><strong>For Population Screening:</strong> Simple, acceptable tests</li>
+                        <li><strong>For High-Risk Groups:</strong> More sensitive tests acceptable</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="calculator-section">
+                <h3>🔍 Advanced Concepts</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; margin: 15px 0;">
+                    <div style="border: 1px solid #6f42c1; padding: 15px; border-radius: 8px;">
+                        <h4>ROC Curves</h4>
+                        <p>Receiver Operating Characteristic curves plot sensitivity vs (1-specificity) at different cut-off points.</p>
+                        <p><strong>AUC Interpretation:</strong></p>
+                        <ul>
+                            <li>0.9-1.0: Excellent</li>
+                            <li>0.8-0.9: Good</li>
+                            <li>0.7-0.8: Fair</li>
+                            <li>0.6-0.7: Poor</li>
+                            <li>0.5: No discrimination</li>
+                        </ul>
+                    </div>
+
+                    <div style="border: 1px solid #e83e8c; padding: 15px; border-radius: 8px;">
+                        <h4>Number Needed to Screen (NNS)</h4>
+                        <p>Number of people needed to screen to prevent one adverse outcome.</p>
+                        <p><strong>Formula:</strong> NNS = 1 / (Sensitivity × Prevalence - (1 - Specificity) × (1 - Prevalence))</p>
+                        <p><strong>Interpretation:</strong> Lower NNS = more efficient screening</p>
+                    </div>
+
+                    <div style="border: 1px solid #fd7e14; padding: 15px; border-radius: 8px;">
+                        <h4>Bayes' Theorem Application</h4>
+                        <p>Combines pre-test probability with test performance to calculate post-test probability.</p>
+                        <p><strong>Post-test Odds = Pre-test Odds × Likelihood Ratio</strong></p>
+                        <p><strong>Use:</strong> Clinical decision making with test results</p>
+                    </div>
+
+                    <div style="border: 1px solid #20c997; padding: 15px; border-radius: 8px;">
+                        <h4>Lead Time Bias</h4>
+                        <p>Apparent survival benefit due to earlier diagnosis, not improved treatment.</p>
+                        <p><strong>Implication:</strong> Screening may appear more effective than it actually is</p>
+                        <p><strong>Solution:</strong> Compare screened vs unscreened groups with same diagnosis date</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Tab switching
+        function showTab(tabName) {
+            const tabs = document.querySelectorAll('.tab-content');
+            const buttons = document.querySelectorAll('.tab-button');
+
+            tabs.forEach(tab => tab.classList.remove('active'));
+            buttons.forEach(button => button.classList.remove('active'));
+
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // Performance calculator
+        function calculatePerformance() {
+            const tp = parseFloat(document.getElementById('tp').value) || 0;
+            const fp = parseFloat(document.getElementById('fp').value) || 0;
+            const fn = parseFloat(document.getElementById('fn').value) || 0;
+            const tn = parseFloat(document.getElementById('tn').value) || 0;
+            const prevalence = parseFloat(document.getElementById('prevalence').value) || 0;
+
+            // Update confusion matrix
+            document.getElementById('tp-cell').textContent = `TP: ${tp}`;
+            document.getElementById('fp-cell').textContent = `FP: ${fp}`;
+            document.getElementById('fn-cell').textContent = `FN: ${fn}`;
+            document.getElementById('tn-cell').textContent = `TN: ${tn}`;
+
+            // Calculate metrics
+            const totalDiseased = tp + fn;
+            const totalNonDiseased = fp + tn;
+            const totalPositive = tp + fp;
+            const totalNegative = fn + tn;
+
+            const sensitivity = totalDiseased > 0 ? (tp / totalDiseased) * 100 : 0;
+            const specificity = totalNonDiseased > 0 ? (tn / totalNonDiseased) * 100 : 0;
+            const ppv = totalPositive > 0 ? (tp / totalPositive) * 100 : 0;
+            const npv = totalNegative > 0 ? (tn / totalNegative) * 100 : 0;
+            const accuracy = (tp + tn) / (totalDiseased + totalNonDiseased) * 100;
+            const lrPlus = specificity > 0 ? sensitivity / (100 - specificity) : 0;
+            const lrMinus = sensitivity > 0 ? (100 - sensitivity) / specificity : 0;
+
+            // Update results
+            document.getElementById('sensitivity').textContent = sensitivity.toFixed(2) + '%';
+            document.getElementById('specificity').textContent = specificity.toFixed(2) + '%';
+            document.getElementById('ppv').textContent = ppv.toFixed(2) + '%';
+            document.getElementById('npv').textContent = npv.toFixed(2) + '%';
+            document.getElementById('accuracy').textContent = accuracy.toFixed(2) + '%';
+            document.getElementById('lr-plus').textContent = lrPlus.toFixed(2);
+            document.getElementById('lr-minus').textContent = lrMinus.toFixed(2);
+        }
+
+        function resetCalculator() {
+            document.getElementById('tp').value = '';
+            document.getElementById('fp').value = '';
+            document.getElementById('fn').value = '';
+            document.getElementById('tn').value = '';
+            document.getElementById('prevalence').value = '';
+
+            document.getElementById('tp-cell').textContent = 'TP: 0';
+            document.getElementById('fp-cell').textContent = 'FP: 0';
+            document.getElementById('fn-cell').textContent = 'FN: 0';
+            document.getElementById('tn-cell').textContent = 'TN: 0';
+
+            ['sensitivity', 'specificity', 'ppv', 'npv', 'accuracy', 'lr-plus', 'lr-minus'].forEach(id => {
+                document.getElementById(id).textContent = '0.00%';
+            });
+            document.getElementById('lr-plus').textContent = '0.00';
+            document.getElementById('lr-minus').textContent = '0.00';
+        }
+
+        // ROC Curve Simulator
+        function updateROC() {
+            const sensitivity = parseFloat(document.getElementById('roc-sensitivity').value);
+            const specificity = parseFloat(document.getElementById('roc-specificity').value);
+
+            document.getElementById('sensitivity-value').textContent = sensitivity + '%';
+            document.getElementById('specificity-value').textContent = specificity + '%';
+
+            // Calculate AUC approximation
+            const auc = ((sensitivity + specificity) / 200).toFixed(3);
+            document.getElementById('auc').textContent = auc;
+
+            // Performance rating
+            let rating = 'Poor';
+            if (auc >= 0.9) rating = 'Excellent';
+            else if (auc >= 0.8) rating = 'Good';
+            else if (auc >= 0.7) rating = 'Fair';
+            document.getElementById('performance-rating').textContent = rating;
+
+            drawROC(sensitivity, specificity);
+        }
+
+        function drawROC(sensitivity, specificity) {
+            const canvas = document.getElementById('roc-canvas');
+            const ctx = canvas.getContext('2d');
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw axes
+            ctx.beginPath();
+            ctx.moveTo(50, 50);
+            ctx.lineTo(50, 350);
+            ctx.lineTo(350, 350);
+            ctx.stroke();
+
+            // Labels
+            ctx.fillText('1 - Specificity', 175, 370);
+            ctx.fillText('Sensitivity', 10, 200);
+            ctx.save();
+            ctx.rotate(-Math.PI/2);
+            ctx.fillText('Sensitivity', -200, 30);
+            ctx.restore();
+
+            // Draw diagonal line (no discrimination)
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(50, 350);
+            ctx.lineTo(350, 50);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw ROC curve point
+            const x = 350 - (specificity / 100) * 300;
+            const y = 350 - (sensitivity / 100) * 300;
+
+            ctx.beginPath();
+            ctx.arc(x, y, 5, 0, 2 * Math.PI);
+            ctx.fillStyle = '#007bff';
+            ctx.fill();
+
+            // Draw curve from (0,0) to point to (1,1)
+            ctx.beginPath();
+            ctx.moveTo(50, 350); // (0,0)
+            ctx.lineTo(x, y);
+            ctx.lineTo(350, 50); // (1,1)
+            ctx.strokeStyle = '#007bff';
+            ctx.stroke();
+        }
+
+        // Initialize ROC
+        updateROC();
+
+        // Example loaders
+        function loadExample1() {
+            // Diabetes screening example
+            document.getElementById('tp').value = 85;
+            document.getElementById('fp').value = 8;
+            document.getElementById('fn').value = 15;
+            document.getElementById('tn').value = 92;
+            document.getElementById('prevalence').value = 10;
+            calculatePerformance();
+        }
+
+        function loadExample2() {
+            // HIV test example
+            document.getElementById('tp').value = 99;
+            document.getElementById('fp').value = 2;
+            document.getElementById('fn').value = 1;
+            document.getElementById('tn').value = 98;
+            document.getElementById('prevalence').value = 1;
+            calculatePerformance();
+        }
+
+        function loadExample3() {
+            // Mammography example
+            document.getElementById('tp').value = 85;
+            document.getElementById('fp').value = 10;
+            document.getElementById('fn').value = 15;
+            document.getElementById('tn').value = 90;
+            document.getElementById('prevalence').value = 0.5;
+            calculatePerformance();
+        }
+
+        function loadExample4() {
+            // D-dimer example
+            document.getElementById('tp').value = 95;
+            document.getElementById('fp').value = 60;
+            document.getElementById('fn').value = 5;
+            document.getElementById('tn').value = 40;
+            document.getElementById('prevalence').value = 20;
+            calculatePerformance();
+        }
+
+        // Quiz functionality
+        const questions = [
+            {
+                question: "What is the formula for calculating sensitivity?",
+                options: ["TP / (TP + TN)", "TP / (TP + FN)", "TN / (TN + FP)", "TP / (TP + FP)"],
+                correct: 1
+            },
+            {
+                question: "Which measure indicates the probability that a positive test is truly positive?",
+                options: ["Sensitivity", "Specificity", "PPV", "NPV"],
+                correct: 2
+            },
+            {
+                question: "What does an AUC of 0.9 indicate?",
+                options: ["Poor test", "Fair test", "Good test", "Excellent test"],
+                correct: 3
+            },
+            {
+                question: "Which likelihood ratio provides strong evidence for disease?",
+                options: ["LR+ = 0.5", "LR+ = 2", "LR+ = 5", "LR+ = 15"],
+                correct: 3
+            },
+            {
+                question: "What happens to PPV when disease prevalence increases?",
+                options: ["Decreases", "Stays the same", "Increases", "Becomes zero"],
+                correct: 2
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let selectedOption = null;
+
+        function loadQuestion() {
+            const question = questions[currentQuestionIndex];
+            document.getElementById('question-text').textContent = question.question;
+
+            const optionsContainer = document.getElementById('options');
+            optionsContainer.innerHTML = '';
+
+            question.options.forEach((option, index) => {
+                const optionDiv = document.createElement('div');
+                optionDiv.className = 'option';
+                optionDiv.textContent = option;
+                optionDiv.onclick = () => selectOption(index, optionDiv);
+                optionsContainer.appendChild(optionDiv);
+            });
+
+            selectedOption = null;
+            document.getElementById('submit-answer').style.display = 'inline-block';
+            document.getElementById('next-question').style.display = 'none';
+            document.getElementById('quiz-result').textContent = '';
+        }
+
+        function selectOption(index, element) {
+            const options = document.querySelectorAll('#options .option');
+            options.forEach(opt => opt.classList.remove('selected'));
+            element.classList.add('selected');
+            selectedOption = index;
+        }
+
+        function submitAnswer() {
+            if (selectedOption === null) {
+                alert('Please select an answer!');
+                return;
+            }
+
+            const question = questions[currentQuestionIndex];
+            const options = document.querySelectorAll('#options .option');
+
+            if (selectedOption === question.correct) {
+                options[selectedOption].classList.add('correct');
+                score++;
+                document.getElementById('quiz-result').textContent = 'Correct!';
+            } else {
+                options[selectedOption].classList.add('incorrect');
+                options[question.correct].classList.add('correct');
+                document.getElementById('quiz-result').textContent = 'Incorrect. The correct answer is: ' + question.options[question.correct];
+            }
+
+            document.getElementById('submit-answer').style.display = 'none';
+            document.getElementById('next-question').style.display = 'inline-block';
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < questions.length) {
+                loadQuestion();
+            } else {
+                showFinalResult();
+            }
+        }
+
+        function showFinalResult() {
+            const percentage = (score / questions.length) * 100;
+            document.getElementById('quiz-container').innerHTML = '<h3>Quiz Complete!</h3>';
+            document.getElementById('quiz-result').textContent = `Your score: ${score}/${questions.length} (${percentage.toFixed(1)}%)`;
+
+            if (percentage >= 80) {
+                document.getElementById('quiz-result').textContent += '\nExcellent! You have a strong understanding of test performance.';
+            } else if (percentage >= 60) {
+                document.getElementById('quiz-result').textContent += '\nGood job! Review the material for better understanding.';
+            } else {
+                document.getElementById('quiz-result').textContent += '\nKeep studying! Refer to the performance concepts document.';
+            }
+        }
+
+        // Event listeners
+        document.getElementById('submit-answer').onclick = submitAnswer;
+        document.getElementById('next-question').onclick = nextQuestion;
+
+        // Initialize quiz
+        loadQuestion();
+    </script>
+</body>
+</html>
